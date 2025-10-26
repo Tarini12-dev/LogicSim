@@ -10,6 +10,8 @@ interface Lesson {
   duration: string;
   content: string;
   completed: boolean;
+  imageUrl?: string;
+  videoUrl?: string;
 }
 
 interface CourseData {
@@ -27,6 +29,16 @@ export default function CoursePage() {
   
   const [selectedLesson, setSelectedLesson] = useState<number>(1);
   const [completedLessons, setCompletedLessons] = useState<Set<number>>(new Set());
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    // Check if user is admin
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      const user = JSON.parse(userStr);
+      setIsAdmin(user.isAdmin || false);
+    }
+  }, []);
 
   // Load courses from admin storage or use defaults
   const getDefaultCourses = (): Record<number, CourseData> => ({
@@ -167,6 +179,33 @@ export default function CoursePage() {
   const progress = (completedLessons.size / currentCourse.lessons.length) * 100;
   const currentLessonData = currentCourse.lessons[selectedLesson - 1];
 
+  // Convert YouTube/Vimeo URLs to embeddable format
+  const getEmbedUrl = (url: string): string | null => {
+    if (!url) return null;
+    
+    // YouTube
+    const youtubeMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
+    if (youtubeMatch) {
+      return `https://www.youtube.com/embed/${youtubeMatch[1]}`;
+    }
+    
+    // Vimeo
+    const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
+    if (vimeoMatch) {
+      return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+    }
+    
+    // Direct video file
+    if (url.match(/\.(mp4|webm|ogg)$/i)) {
+      return url;
+    }
+    
+    return null;
+  };
+
+  const embedUrl = currentLessonData?.videoUrl ? getEmbedUrl(currentLessonData.videoUrl) : null;
+  const isDirectVideo = embedUrl && embedUrl.match(/\.(mp4|webm|ogg)$/i);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
       {/* Header */}
@@ -268,6 +307,44 @@ export default function CoursePage() {
                 <div className="text-gray-700 text-lg leading-relaxed bg-gray-50 p-6 rounded-lg">
                   {currentLessonData.content}
                 </div>
+                
+                {/* Image Display */}
+                {currentLessonData.imageUrl && (
+                  <div className="mt-6">
+                    <img 
+                      src={currentLessonData.imageUrl} 
+                      alt={currentLessonData.title}
+                      className="w-full rounded-lg shadow-md"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Video Display */}
+                {embedUrl && (
+                  <div className="mt-6">
+                    {isDirectVideo ? (
+                      <video 
+                        controls 
+                        className="w-full rounded-lg shadow-md"
+                        src={embedUrl}
+                      >
+                        Your browser does not support the video tag.
+                      </video>
+                    ) : (
+                      <div className="relative" style={{ paddingBottom: '56.25%', height: 0 }}>
+                        <iframe
+                          src={embedUrl}
+                          className="absolute top-0 left-0 w-full h-full rounded-lg shadow-md"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        ></iframe>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Try it in Sandbox */}
@@ -277,7 +354,7 @@ export default function CoursePage() {
                   Open the sandbox to practice building circuits with what you've learned in this lesson.
                 </p>
                 <Link
-                  href="/editor"
+                  href={`/editor?courseId=${courseId}&lessonId=${selectedLesson}`}
                   className="inline-block px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
                 >
                   Open Sandbox →

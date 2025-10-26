@@ -30,29 +30,36 @@ const ConnectionComponent: React.FC<ConnectionProps> = ({
     const baseY = gate.position.y;
     
     if (isOutput) {
-      // Output pin is always on the right side, centered vertically
-      return {
-        x: baseX + gateWidth,
-        y: baseY + gateHeight / 2
-      };
-    } else {
-      // Input pins on the left side
-      if (gate.type === GateType.NOT) {
-        // NOT gate has 1 input, centered
+      // Output pins on the right side
+      const outputCount = gate.outputs.length;
+      if (outputCount === 0) return { x: baseX + gateWidth, y: baseY + gateHeight / 2 };
+      
+      if (outputCount === 1) {
         return {
-          x: baseX,
+          x: baseX + gateWidth,
           y: baseY + gateHeight / 2
         };
-      } else if (gate.type === GateType.OUTPUT) {
-        // OUTPUT gate has 1 input, centered
+      } else {
+        // Multiple outputs - distribute evenly
+        const yOffset = (gateHeight / (outputCount + 1)) * (portIndex + 1);
+        return {
+          x: baseX + gateWidth,
+          y: baseY + yOffset
+        };
+      }
+    } else {
+      // Input pins on the left side
+      const inputCount = gate.inputs.length;
+      if (inputCount === 0) return { x: baseX, y: baseY + gateHeight / 2 };
+      
+      if (inputCount === 1) {
         return {
           x: baseX,
           y: baseY + gateHeight / 2
         };
       } else {
-        // 2-input gates (AND, OR, NAND, NOR, XOR, XNOR)
-        // Input 0 at top (y = 8), Input 1 at bottom (y = 40)
-        const yOffset = portIndex === 0 ? 8 : 40;
+        // Multiple inputs - distribute evenly
+        const yOffset = (gateHeight / (inputCount + 1)) * (portIndex + 1);
         return {
           x: baseX,
           y: baseY + yOffset

@@ -74,6 +74,8 @@ const GateComponent: React.FC<GateComponentProps> = ({
 
   const getGateColor = () => {
     const baseColor = 'bg-indigo-600 hover:bg-indigo-700'; // All gates same base color
+    const purpleColor = 'bg-purple-600 hover:bg-purple-700'; // For MUX/DEMUX
+    const tealColor = 'bg-teal-600 hover:bg-teal-700'; // For encoders/decoders
     
     switch (gate.type) {
       case GateType.INPUT:
@@ -85,6 +87,16 @@ const GateComponent: React.FC<GateComponentProps> = ({
         return isHigh 
           ? 'bg-green-500 shadow-green-500/50 shadow-lg' // ON = Green with glow
           : 'bg-red-400'; // OFF = Red
+      case GateType.MUX_2TO1:
+      case GateType.MUX_4TO1:
+      case GateType.DEMUX_1TO2:
+      case GateType.DEMUX_1TO4:
+        return purpleColor;
+      case GateType.ENCODER_4TO2:
+      case GateType.ENCODER_8TO3:
+      case GateType.DECODER_2TO4:
+      case GateType.DECODER_3TO8:
+        return tealColor;
       case GateType.AND:
       case GateType.NAND:
       case GateType.OR:
@@ -121,6 +133,22 @@ const GateComponent: React.FC<GateComponentProps> = ({
         return 'IN';
       case GateType.OUTPUT:
         return 'OUT';
+      case GateType.MUX_2TO1:
+        return 'M2';
+      case GateType.MUX_4TO1:
+        return 'M4';
+      case GateType.DEMUX_1TO2:
+        return 'D2';
+      case GateType.DEMUX_1TO4:
+        return 'D4';
+      case GateType.ENCODER_4TO2:
+        return 'E4';
+      case GateType.ENCODER_8TO3:
+        return 'E8';
+      case GateType.DECODER_2TO4:
+        return 'D24';
+      case GateType.DECODER_3TO8:
+        return 'D38';
       default:
         return '?';
     }
@@ -129,11 +157,18 @@ const GateComponent: React.FC<GateComponentProps> = ({
   const renderInputPorts = () => {
     if (gate.type === GateType.INPUT) return null;
     
-    const inputCount = gate.type === GateType.NOT || gate.type === GateType.OUTPUT ? 1 : 2;
+    const inputCount = gate.inputs.length;
+    if (inputCount === 0) return null;
+    
     const ports = [];
+    const gateHeight = 48;
     
     for (let i = 0; i < inputCount; i++) {
-      const yOffset = inputCount === 1 ? 24 : (i * 32) + 8;
+      // Distribute ports evenly along the left side
+      const yOffset = inputCount === 1 
+        ? gateHeight / 2 
+        : (gateHeight / (inputCount + 1)) * (i + 1);
+      
       ports.push(
         <div
           key={`input-${i}`}
@@ -143,7 +178,7 @@ const GateComponent: React.FC<GateComponentProps> = ({
             top: yOffset - 6,
           }}
           onClick={(e) => handleConnectionClick(e, false, i)}
-          title={`Input ${i + 1}`}
+          title={gate.inputs[i] || `Input ${i + 1}`}
         />
       );
     }
@@ -155,17 +190,34 @@ const GateComponent: React.FC<GateComponentProps> = ({
     // All gates except OUTPUT gate should have output ports
     if (gate.type === GateType.OUTPUT) return null;
     
-    return (
-      <div
-        className="absolute w-3 h-3 bg-gray-700 rounded-full border border-white cursor-pointer hover:bg-gray-600 hover:scale-110 transition-all"
-        style={{
-          right: -6,
-          top: 24 - 6, // Center vertically (48px height / 2 - 6px for centering)
-        }}
-        onClick={(e) => handleConnectionClick(e, true, 0)}
-        title="Output"
-      />
-    );
+    const outputCount = gate.outputs.length;
+    if (outputCount === 0) return null;
+    
+    const ports = [];
+    const gateHeight = 48;
+    const gateWidth = 64;
+    
+    for (let i = 0; i < outputCount; i++) {
+      // Distribute ports evenly along the right side
+      const yOffset = outputCount === 1 
+        ? gateHeight / 2 
+        : (gateHeight / (outputCount + 1)) * (i + 1);
+      
+      ports.push(
+        <div
+          key={`output-${i}`}
+          className="absolute w-3 h-3 bg-gray-700 rounded-full border border-white cursor-pointer hover:bg-gray-600 hover:scale-110 transition-all"
+          style={{
+            right: -6,
+            top: yOffset - 6,
+          }}
+          onClick={(e) => handleConnectionClick(e, true, i)}
+          title={gate.outputs[i] || `Output ${i + 1}`}
+        />
+      );
+    }
+    
+    return ports;
   };
 
   const renderLED = () => {

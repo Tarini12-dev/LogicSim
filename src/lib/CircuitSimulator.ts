@@ -49,7 +49,7 @@ export class CircuitSimulator {
     }
 
     // Apply gate logic
-    let output: boolean;
+    let output: boolean | boolean[];
     switch (gate.type) {
       case GateType.AND:
         output = inputValues.every(val => val === true);
@@ -75,11 +75,98 @@ export class CircuitSimulator {
       case GateType.OUTPUT:
         output = inputValues[0] || false;
         break;
+      
+      // Multiplexers
+      case GateType.MUX_2TO1: {
+        const in0 = inputValues[0] || false;
+        const in1 = inputValues[1] || false;
+        const sel = inputValues[2] || false;
+        output = sel ? in1 : in0;
+        break;
+      }
+      case GateType.MUX_4TO1: {
+        const in0 = inputValues[0] || false;
+        const in1 = inputValues[1] || false;
+        const in2 = inputValues[2] || false;
+        const in3 = inputValues[3] || false;
+        const sel0 = inputValues[4] || false;
+        const sel1 = inputValues[5] || false;
+        const selValue = (sel1 ? 2 : 0) + (sel0 ? 1 : 0);
+        output = [in0, in1, in2, in3][selValue];
+        break;
+      }
+      
+      // Demultiplexers (need to handle multiple outputs differently)
+      case GateType.DEMUX_1TO2: {
+        const input = inputValues[0] || false;
+        const sel = inputValues[1] || false;
+        // Store as single value for now, connection component will handle routing
+        output = input;
+        break;
+      }
+      case GateType.DEMUX_1TO4: {
+        const input = inputValues[0] || false;
+        output = input;
+        break;
+      }
+      
+      // Encoders
+      case GateType.ENCODER_4TO2: {
+        // Priority encoder - highest input has priority
+        const in0 = inputValues[0] || false;
+        const in1 = inputValues[1] || false;
+        const in2 = inputValues[2] || false;
+        const in3 = inputValues[3] || false;
+        
+        let encoded = 0;
+        if (in3) encoded = 3;
+        else if (in2) encoded = 2;
+        else if (in1) encoded = 1;
+        else if (in0) encoded = 0;
+        
+        // Store as single value representing the encoded number
+        output = encoded > 0;
+        break;
+      }
+      case GateType.ENCODER_8TO3: {
+        // Priority encoder for 8 inputs
+        let encoded = 0;
+        for (let i = 7; i >= 0; i--) {
+          if (inputValues[i]) {
+            encoded = i;
+            break;
+          }
+        }
+        output = encoded > 0;
+        break;
+      }
+      
+      // Decoders  
+      case GateType.DECODER_2TO4: {
+        const in0 = inputValues[0] || false;
+        const in1 = inputValues[1] || false;
+        const value = (in1 ? 2 : 0) + (in0 ? 1 : 0);
+        // Store decoded value
+        output = value > 0;
+        break;
+      }
+      case GateType.DECODER_3TO8: {
+        const in0 = inputValues[0] || false;
+        const in1 = inputValues[1] || false;
+        const in2 = inputValues[2] || false;
+        const value = (in2 ? 4 : 0) + (in1 ? 2 : 0) + (in0 ? 1 : 0);
+        output = value > 0;
+        break;
+      }
+      
       default:
         output = false;
     }
 
-    this.values.set(gate.id, output);
+    // For gates with single output, store the value
+    if (typeof output === 'boolean') {
+      this.values.set(gate.id, output);
+    }
   }
 
   private topologicalSort(): string[] {

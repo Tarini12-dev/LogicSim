@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { IGate, IConnection, GateType } from '@/types/circuit';
 import CircuitCanvas from '@/components/circuit/CircuitCanvas';
 import { CircuitSimulator } from '@/lib/CircuitSimulator';
@@ -11,15 +12,38 @@ interface CircuitState {
 }
 
 export default function CircuitEditor() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const courseId = searchParams.get('courseId');
+  const lessonId = searchParams.get('lessonId');
+  
   const [circuitName, setCircuitName] = useState('New Circuit');
   const [gates, setGates] = useState<IGate[]>([]);
   const [connections, setConnections] = useState<IConnection[]>([]);
   const [simulationResults, setSimulationResults] = useState<Record<string, boolean>>({});
+  const [currentCircuitId, setCurrentCircuitId] = useState<string | null>(null);
   
   // History management for undo/redo
   const [history, setHistory] = useState<CircuitState[]>([{ gates: [], connections: [] }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const isUndoRedoAction = useRef(false);
+
+  // Load circuit from library if present
+  useEffect(() => {
+    const circuitToLoad = localStorage.getItem('circuit_to_load');
+    if (circuitToLoad) {
+      try {
+        const circuit = JSON.parse(circuitToLoad);
+        setCircuitName(circuit.name || 'Loaded Circuit');
+        setGates(circuit.gates || []);
+        setConnections(circuit.connections || []);
+        setCurrentCircuitId(circuit.id || null);
+        localStorage.removeItem('circuit_to_load');
+      } catch (error) {
+        console.error('Error loading circuit:', error);
+      }
+    }
+  }, []);
 
   // Real-time simulation effect
   useEffect(() => {
@@ -186,6 +210,15 @@ export default function CircuitEditor() {
       <div className="bg-white shadow-sm border-b p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
+            {courseId && (
+              <button
+                onClick={() => router.push(`/learning/course/${courseId}`)}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium flex items-center space-x-2"
+              >
+                <span>←</span>
+                <span>Back to Course</span>
+              </button>
+            )}
             <h1 className="text-2xl font-bold text-gray-800">Digital Logic Circuit Editor</h1>
           </div>
           
@@ -233,6 +266,7 @@ export default function CircuitEditor() {
                   setHistory([{ gates: [], connections: [] }]);
                   setHistoryIndex(0);
                   setCircuitName('New Circuit');
+                  setCurrentCircuitId(null);
                 }
               }}
               className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 flex items-center space-x-2"
@@ -240,6 +274,16 @@ export default function CircuitEditor() {
             >
               <span>🗑️</span>
               <span>Clear</span>
+            </button>
+            <button
+              onClick={() => router.push('/library')}
+              className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center space-x-2"
+              title="View your saved circuits"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+              <span>Library</span>
             </button>
             <button
               onClick={handleSaveCircuit}

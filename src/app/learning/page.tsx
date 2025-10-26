@@ -16,8 +16,16 @@ interface Course {
 export default function LearningPage() {
   const router = useRouter();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
+    // Check if user is admin
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      const user = JSON.parse(userStr);
+      setIsAdmin(user.isAdmin || false);
+    }
+
     // Load courses from admin storage or use defaults
     const savedCourses = localStorage.getItem('admin_courses');
     if (savedCourses) {
@@ -47,7 +55,7 @@ export default function LearningPage() {
           description: "Create simple circuits using basic gates. Learn how to connect gates, test your circuits, and understand signal flow.",
           difficulty: "Beginner",
           lessonsCount: 4,
-          topics: ["Connections", "Simulation", "Testing", "Debugging"]
+          topics: ["Circuit Planning", "Gate Placement", "Connections", "Testing", "Debugging"]
         },
         {
           id: 3,
@@ -55,7 +63,7 @@ export default function LearningPage() {
           description: "Explore universal gates and how they can be used to build any logic circuit. Master the concept of gate equivalence.",
           difficulty: "Intermediate",
           lessonsCount: 6,
-          topics: ["NAND Gate", "NOR Gate", "Universal Gates", "Gate Equivalence"]
+          topics: ["NAND Gate", "NOR Gate", "Universal Gates", "Gate Equivalence", "Circuit Minimization"]
         },
         {
           id: 4,
@@ -63,23 +71,55 @@ export default function LearningPage() {
           description: "Master exclusive gates and their applications in digital circuits. Build parity checkers and comparators.",
           difficulty: "Intermediate",
           lessonsCount: 5,
-          topics: ["XOR Gate", "XNOR Gate", "Parity Checkers", "Comparators"]
+          topics: ["XOR Gate", "XNOR Gate", "Parity Checkers", "Comparators", "Error Detection"]
         },
         {
           id: 5,
-          title: "Building Complex Circuits",
-          description: "Combine multiple gates to create adders, multiplexers, decoders, and other complex combinational circuits.",
+          title: "Building Adder Circuits",
+          description: "Learn to build half adders, full adders, and multi-bit addition circuits for binary arithmetic.",
           difficulty: "Advanced",
-          lessonsCount: 8,
-          topics: ["Half Adder", "Full Adder", "Multiplexer", "Demultiplexer", "Encoders", "Decoders"]
+          lessonsCount: 6,
+          topics: ["Half Adder", "Full Adder", "Ripple Carry Adder", "Binary Addition", "Carry Propagation"]
         },
         {
           id: 6,
-          title: "Sequential Logic Circuits",
-          description: "Introduction to flip-flops, latches, registers, and memory elements. Build counters and state machines.",
+          title: "Multiplexers and Demultiplexers",
+          description: "Master data routing circuits - the building blocks of computer systems and communication.",
           difficulty: "Advanced",
           lessonsCount: 7,
-          topics: ["Flip-Flops", "Latches", "Registers", "Counters", "State Machines"]
+          topics: ["Multiplexer", "Demultiplexer", "Data Selection", "Signal Routing", "Bus Systems"]
+        },
+        {
+          id: 7,
+          title: "Encoders and Decoders",
+          description: "Learn binary encoding and decoding - essential for memory addressing and display systems.",
+          difficulty: "Advanced",
+          lessonsCount: 6,
+          topics: ["Binary Encoder", "Priority Encoder", "Binary Decoder", "BCD Decoder", "7-Segment Display"]
+        },
+        {
+          id: 8,
+          title: "Sequential Logic - Latches and Flip-Flops",
+          description: "Introduction to memory elements and sequential circuit design with latches and flip-flops.",
+          difficulty: "Advanced",
+          lessonsCount: 8,
+          topics: ["SR Latch", "D Latch", "D Flip-Flop", "JK Flip-Flop", "Clock Signals", "Edge Triggering"]
+        },
+        {
+          id: 9,
+          title: "Counters and Registers",
+          description: "Build counting circuits and data storage systems using flip-flops and sequential logic.",
+          difficulty: "Advanced",
+          lessonsCount: 7,
+          topics: ["Binary Counter", "Ripple Counter", "Synchronous Counter", "Shift Register", "Ring Counter"]
+        },
+        {
+          id: 10,
+          title: "State Machines and Control Logic",
+          description: "Design finite state machines for complex digital systems and control applications.",
+          difficulty: "Advanced",
+          lessonsCount: 6,
+          topics: ["FSM Design", "State Diagrams", "State Tables", "Moore Machines", "Mealy Machines", "Control Systems"]
         }
       ]);
     }
@@ -106,7 +146,7 @@ export default function LearningPage() {
           <div className="flex justify-between items-center py-6">
             <div className="flex items-center space-x-4">
               <button
-                onClick={() => router.push('/dashboard')}
+                onClick={() => router.push(isAdmin ? '/admin' : '/dashboard')}
                 className="text-gray-600 hover:text-gray-800"
               >
                 ← Back

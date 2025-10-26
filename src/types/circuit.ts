@@ -10,7 +10,15 @@ export enum GateType {
   XOR = 'XOR',
   XNOR = 'XNOR',
   INPUT = 'INPUT',
-  OUTPUT = 'OUTPUT'
+  OUTPUT = 'OUTPUT',
+  MUX_2TO1 = 'MUX_2TO1',
+  MUX_4TO1 = 'MUX_4TO1',
+  DEMUX_1TO2 = 'DEMUX_1TO2',
+  DEMUX_1TO4 = 'DEMUX_1TO4',
+  ENCODER_4TO2 = 'ENCODER_4TO2',
+  ENCODER_8TO3 = 'ENCODER_8TO3',
+  DECODER_2TO4 = 'DECODER_2TO4',
+  DECODER_3TO8 = 'DECODER_3TO8'
 }
 
 // Interface for a circuit gate

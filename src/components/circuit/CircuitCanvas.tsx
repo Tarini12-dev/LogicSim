@@ -208,12 +208,67 @@ const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
         y: e.clientY - rect.top - 24
       };
       
+      // Configure inputs and outputs based on gate type
+      let inputs: string[] = [];
+      let outputs: string[] = [];
+      
+      switch (gateType) {
+        case GateType.INPUT:
+          inputs = [];
+          outputs = ['output'];
+          break;
+        case GateType.OUTPUT:
+          inputs = ['input'];
+          outputs = [];
+          break;
+        case GateType.NOT:
+          inputs = ['input'];
+          outputs = ['output'];
+          break;
+        case GateType.MUX_2TO1:
+          inputs = ['in0', 'in1', 'sel'];
+          outputs = ['output'];
+          break;
+        case GateType.MUX_4TO1:
+          inputs = ['in0', 'in1', 'in2', 'in3', 'sel0', 'sel1'];
+          outputs = ['output'];
+          break;
+        case GateType.DEMUX_1TO2:
+          inputs = ['input', 'sel'];
+          outputs = ['out0', 'out1'];
+          break;
+        case GateType.DEMUX_1TO4:
+          inputs = ['input', 'sel0', 'sel1'];
+          outputs = ['out0', 'out1', 'out2', 'out3'];
+          break;
+        case GateType.ENCODER_4TO2:
+          inputs = ['in0', 'in1', 'in2', 'in3'];
+          outputs = ['out0', 'out1'];
+          break;
+        case GateType.ENCODER_8TO3:
+          inputs = ['in0', 'in1', 'in2', 'in3', 'in4', 'in5', 'in6', 'in7'];
+          outputs = ['out0', 'out1', 'out2'];
+          break;
+        case GateType.DECODER_2TO4:
+          inputs = ['in0', 'in1'];
+          outputs = ['out0', 'out1', 'out2', 'out3'];
+          break;
+        case GateType.DECODER_3TO8:
+          inputs = ['in0', 'in1', 'in2'];
+          outputs = ['out0', 'out1', 'out2', 'out3', 'out4', 'out5', 'out6', 'out7'];
+          break;
+        default:
+          // Default for basic gates (AND, OR, NAND, NOR, XOR, XNOR)
+          inputs = ['input1', 'input2'];
+          outputs = ['output'];
+      }
+      
       const newGate: IGate = {
         id: `gate-${Date.now()}`,
         type: gateType,
         position: dropPosition,
-        inputs: gateType === GateType.INPUT ? [] : ['input'],
-        outputs: gateType === GateType.OUTPUT ? [] : ['output'],
+        inputs,
+        outputs,
         value: gateType === GateType.INPUT ? false : undefined,
         label: gateType === GateType.INPUT || gateType === GateType.OUTPUT ? gateType : undefined
       };
@@ -374,6 +429,86 @@ const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
               onClick={() => addGate(GateType.XNOR)}
             >
               XNOR
+            </DraggableGateButton>
+          </div>
+
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Multiplexers</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.MUX_2TO1}
+              color="bg-purple-600 hover:bg-purple-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.MUX_2TO1)}
+            >
+              MUX 2:1
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.MUX_4TO1}
+              color="bg-purple-600 hover:bg-purple-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.MUX_4TO1)}
+            >
+              MUX 4:1
+            </DraggableGateButton>
+          </div>
+
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Demultiplexers</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.DEMUX_1TO2}
+              color="bg-purple-600 hover:bg-purple-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.DEMUX_1TO2)}
+            >
+              DEMUX 1:2
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.DEMUX_1TO4}
+              color="bg-purple-600 hover:bg-purple-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.DEMUX_1TO4)}
+            >
+              DEMUX 1:4
+            </DraggableGateButton>
+          </div>
+
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Encoders</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.ENCODER_4TO2}
+              color="bg-teal-600 hover:bg-teal-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.ENCODER_4TO2)}
+            >
+              ENC 4:2
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.ENCODER_8TO3}
+              color="bg-teal-600 hover:bg-teal-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.ENCODER_8TO3)}
+            >
+              ENC 8:3
+            </DraggableGateButton>
+          </div>
+
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Decoders</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.DECODER_2TO4}
+              color="bg-teal-600 hover:bg-teal-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.DECODER_2TO4)}
+            >
+              DEC 2:4
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.DECODER_3TO8}
+              color="bg-teal-600 hover:bg-teal-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.DECODER_3TO8)}
+            >
+              DEC 3:8
             </DraggableGateButton>
           </div>
         </div>
