@@ -1,0 +1,522 @@
+'use client';
+
+import React, { useState, useCallback, useEffect } from 'react';
+import { IGate, IConnection, GateType } from '@/types/circuit';
+import GateComponent from './GateComponent';
+import ConnectionComponent from './ConnectionComponent';
+import DraggableGateButton from './DraggableGateButton';
+
+interface CircuitCanvasProps {
+  gates: IGate[];
+  connections: IConnection[];
+  onGatesChange: (gates: IGate[]) => void;
+  onConnectionsChange: (connections: IConnection[]) => void;
+  simulationResults?: Record<string, boolean>;
+  onInputToggle?: (gateId: string, newValue: boolean) => void;
+}
+
+interface ConnectionInProgress {
+  fromGate: string;
+  fromOutput: number;
+  isOutput: boolean;
+}
+
+const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
+  gates,
+  connections,
+  onGatesChange,
+  onConnectionsChange,
+  simulationResults = {},
+  onInputToggle
+}) => {
+  const [selectedGate, setSelectedGate] = useState<string | null>(null);
+  const [selectedConnection, setSelectedConnection] = useState<string | null>(null);
+  const [connectionInProgress, setConnectionInProgress] = useState<ConnectionInProgress | null>(null);
+  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+  const [draggedGateType, setDraggedGateType] = useState<GateType | null>(null);
+  const [isDragOverCanvas, setIsDragOverCanvas] = useState(false);
+
+  // Handle keyboard events for deletion
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedGate) {
+          // Delete selected gate and all connected wires
+          const updatedGates = gates.filter(g => g.id !== selectedGate);
+          const updatedConnections = connections.filter(
+            c => c.fromGate !== selectedGate && c.toGate !== selectedGate
+          );
+          onGatesChange(updatedGates);
+          onConnectionsChange(updatedConnections);
+          setSelectedGate(null);
+        } else if (selectedConnection) {
+          // Delete selected connection
+          const updatedConnections = connections.filter(c => c.id !== selectedConnection);
+          onConnectionsChange(updatedConnections);
+          setSelectedConnection(null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedGate, selectedConnection, gates, connections, onGatesChange, onConnectionsChange]);
+
+  const handleGateMove = useCallback((gateId: string, position: { x: number; y: number }) => {
+    const updatedGates = gates.map(gate =>
+      gate.id === gateId ? { ...gate, position } : gate
+    );
+    onGatesChange(updatedGates);
+  }, [gates, onGatesChange]);
+
+  const handleGateSelect = useCallback((gateId: string) => {
+    setSelectedGate(gateId);
+    setSelectedConnection(null); // Clear connection selection
+    setConnectionInProgress(null); // Cancel any connection in progress
+  }, []);
+
+  const handleConnectionSelect = useCallback((connectionId: string) => {
+    setSelectedConnection(connectionId);
+    setSelectedGate(null); // Clear gate selection
+    setConnectionInProgress(null); // Cancel any connection in progress
+  }, []);
+
+  const handleStartConnection = useCallback((gateId: string, isOutput: boolean, portIndex: number) => {
+    if (connectionInProgress) {
+      // Complete connection
+      if (isOutput) {
+        // Can't connect output to output
+        setConnectionInProgress(null);
+        return;
+      }
+      
+      // Don't connect to same gate
+      if (connectionInProgress.fromGate === gateId) {
+        setConnectionInProgress(null);
+        return;
+      }
+
+      const newConnection: IConnection = {
+        id: `connection-${Date.now()}`,
+        fromGate: connectionInProgress.fromGate,
+        fromOutput: connectionInProgress.fromOutput,
+        toGate: gateId,
+        toInput: portIndex
+      };
+
+      // Check if connection already exists
+      const exists = connections.some(conn => 
+        conn.fromGate === newConnection.fromGate && 
+        conn.toGate === newConnection.toGate &&
+        conn.toInput === newConnection.toInput
+      );
+
+      if (!exists) {
+        onConnectionsChange([...connections, newConnection]);
+      }
+      
+      setConnectionInProgress(null);
+    } else {
+      // Start new connection (only from outputs)
+      if (!isOutput) return;
+      
+      setConnectionInProgress({
+        fromGate: gateId,
+        fromOutput: portIndex,
+        isOutput: true
+      });
+    }
+  }, [connectionInProgress, connections, onConnectionsChange]);
+
+  const addGate = useCallback((type: GateType, position?: { x: number; y: number }) => {
+    const defaultPosition = position || { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 };
+    
+    const newGate: IGate = {
+      id: `gate-${Date.now()}`,
+      type,
+      position: defaultPosition,
+      inputs: type === GateType.INPUT ? [] : ['input'],
+      outputs: type === GateType.OUTPUT ? [] : ['output'],
+      value: type === GateType.INPUT ? false : undefined,
+      label: type === GateType.INPUT || type === GateType.OUTPUT ? type : undefined
+    };
+
+    onGatesChange([...gates, newGate]);
+  }, [gates, onGatesChange]);
+
+  const handleCanvasClick = useCallback((e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) {
+      setSelectedGate(null);
+      setSelectedConnection(null);
+      setConnectionInProgress(null);
+    }
+  }, []);
+
+  const handleCanvasMouseMove = useCallback((e: React.MouseEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMousePosition({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    });
+  }, []);
+
+  const handleDragStart = useCallback((e: React.DragEvent, gateType: GateType) => {
+    setDraggedGateType(gateType);
+    e.dataTransfer.setData('application/gate-type', gateType);
+    e.dataTransfer.effectAllowed = 'copy';
+    
+    // Create a custom drag image
+    const dragImage = document.createElement('div');
+    dragImage.className = 'w-16 h-12 bg-blue-500 text-white flex items-center justify-center rounded text-sm font-bold';
+    dragImage.textContent = gateType;
+    dragImage.style.position = 'absolute';
+    dragImage.style.top = '-1000px';
+    document.body.appendChild(dragImage);
+    e.dataTransfer.setDragImage(dragImage, 32, 24);
+    
+    // Clean up drag image after a short delay
+    setTimeout(() => document.body.removeChild(dragImage), 0);
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setIsDragOverCanvas(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    // Only set to false if we're actually leaving the canvas (not entering a child element)
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX;
+    const y = e.clientY;
+    
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+      setIsDragOverCanvas(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOverCanvas(false);
+    setDraggedGateType(null);
+    
+    const gateType = e.dataTransfer.getData('application/gate-type') as GateType;
+    if (gateType) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dropPosition = {
+        x: e.clientX - rect.left - 32, // Center the gate on drop point
+        y: e.clientY - rect.top - 24
+      };
+      
+      const newGate: IGate = {
+        id: `gate-${Date.now()}`,
+        type: gateType,
+        position: dropPosition,
+        inputs: gateType === GateType.INPUT ? [] : ['input'],
+        outputs: gateType === GateType.OUTPUT ? [] : ['output'],
+        value: gateType === GateType.INPUT ? false : undefined,
+        label: gateType === GateType.INPUT || gateType === GateType.OUTPUT ? gateType : undefined
+      };
+
+      onGatesChange([...gates, newGate]);
+    }
+  }, [gates, onGatesChange]);
+
+  const deleteSelectedGate = useCallback(() => {
+    if (selectedGate) {
+      const updatedGates = gates.filter(gate => gate.id !== selectedGate);
+      const updatedConnections = connections.filter(
+        conn => conn.fromGate !== selectedGate && conn.toGate !== selectedGate
+      );
+      onGatesChange(updatedGates);
+      onConnectionsChange(updatedConnections);
+      setSelectedGate(null);
+    }
+  }, [selectedGate, gates, connections, onGatesChange, onConnectionsChange]);
+
+  const deleteConnection = useCallback((connectionId: string) => {
+    const updatedConnections = connections.filter(conn => conn.id !== connectionId);
+    onConnectionsChange(updatedConnections);
+  }, [connections, onConnectionsChange]);
+
+  const renderTempConnection = () => {
+    if (!connectionInProgress) return null;
+
+    const fromGate = gates.find(g => g.id === connectionInProgress.fromGate);
+    if (!fromGate) return null;
+
+    // Calculate the exact pin position for the starting point
+    const gateWidth = 64;
+    const gateHeight = 48;
+    
+    let fromX, fromY;
+    if (connectionInProgress.isOutput) {
+      // Output pin on the right side, centered
+      fromX = fromGate.position.x + gateWidth;
+      fromY = fromGate.position.y + gateHeight / 2;
+    } else {
+      // Input pin on the left side
+      const portIndex = connectionInProgress.fromOutput;
+      if (fromGate.type === GateType.NOT || fromGate.type === GateType.OUTPUT) {
+        fromY = fromGate.position.y + gateHeight / 2;
+      } else {
+        fromY = fromGate.position.y + (portIndex === 0 ? 8 : 40);
+      }
+      fromX = fromGate.position.x;
+    }
+
+    const toX = mousePosition.x;
+    const toY = mousePosition.y;
+
+    const controlPoint1X = fromX + Math.abs(toX - fromX) * 0.5;
+    const controlPoint2X = toX - Math.abs(toX - fromX) * 0.5;
+    const path = `M ${fromX} ${fromY} C ${controlPoint1X} ${fromY} ${controlPoint2X} ${toY} ${toX} ${toY}`;
+
+    return (
+      <svg className="absolute top-0 left-0 w-full h-full pointer-events-none" style={{ zIndex: 5 }}>
+        <path
+          d={path}
+          stroke="#3B82F6"
+          strokeWidth="2"
+          fill="none"
+          strokeDasharray="5,5"
+          className="animate-pulse"
+        />
+      </svg>
+    );
+  };
+
+  return (
+    <div className="w-full h-full flex">
+      {/* Enhanced Toolbar */}
+      <div className="w-72 bg-gradient-to-b from-gray-100 to-gray-200 p-4 border-r shadow-lg">
+        <h3 className="text-lg font-bold mb-4 text-gray-800">Logic Gates</h3>
+        
+        <div className="space-y-3 mb-6">
+          <div className="text-sm font-medium text-gray-600 mb-2">Input/Output</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.INPUT}
+              color="bg-red-400 hover:bg-red-500"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.INPUT)}
+            >
+              Input
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.OUTPUT}
+              color="bg-red-400 hover:bg-red-500"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.OUTPUT)}
+            >
+              Output
+            </DraggableGateButton>
+          </div>
+          
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Basic Gates</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.AND}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.AND)}
+            >
+              AND
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.OR}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.OR)}
+            >
+              OR
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.NOT}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.NOT)}
+            >
+              NOT
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.XOR}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.XOR)}
+            >
+              XOR
+            </DraggableGateButton>
+          </div>
+          
+          <div className="text-sm font-medium text-gray-600 mb-2 mt-4">Advanced Gates</div>
+          <div className="grid grid-cols-2 gap-2">
+            <DraggableGateButton
+              gateType={GateType.NAND}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.NAND)}
+            >
+              NAND
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.NOR}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.NOR)}
+            >
+              NOR
+            </DraggableGateButton>
+            <DraggableGateButton
+              gateType={GateType.XNOR}
+              color="bg-indigo-600 hover:bg-indigo-700"
+              onDragStart={handleDragStart}
+              onClick={() => addGate(GateType.XNOR)}
+            >
+              XNOR
+            </DraggableGateButton>
+          </div>
+        </div>
+
+        {/* Instructions */}
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+          <h4 className="font-semibold text-blue-800 text-sm mb-2">How to Use:</h4>
+          <ul className="text-xs text-blue-700 space-y-1">
+            <li>• <strong>Drag & Drop:</strong> Drag gates onto canvas</li>
+            <li>• <strong>Connect:</strong> Click output → input ports</li>
+            <li>• <strong>Move:</strong> Drag the left bar to reposition</li>
+            <li>• <strong>Toggle Input:</strong> Click on input gates</li>
+            <li>• <strong>Delete:</strong> Select & press Delete/Backspace</li>
+            <li>• <strong>Undo/Redo:</strong> Ctrl+Z / Ctrl+Y</li>
+          </ul>
+        </div>
+
+        {connectionInProgress && (
+          <div className="bg-yellow-100 border border-yellow-300 rounded-lg p-3 mb-4">
+            <p className="text-sm text-yellow-800 font-medium">
+              Connecting from output...
+            </p>
+            <p className="text-xs text-yellow-700">
+              Click on an input port to complete connection
+            </p>
+            <button
+              onClick={() => setConnectionInProgress(null)}
+              className="mt-2 text-xs bg-yellow-200 hover:bg-yellow-300 px-2 py-1 rounded"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {selectedGate && (
+          <div className="bg-green-50 border border-green-300 rounded-lg p-3 mb-4">
+            <h4 className="font-bold text-green-800 text-sm mb-2">Gate Selected</h4>
+            <p className="text-xs text-green-700 mb-2">Press Delete or Backspace to remove</p>
+            <button
+              onClick={deleteSelectedGate}
+              className="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium text-sm"
+            >
+              🗑️ Delete Gate
+            </button>
+          </div>
+        )}
+
+        {selectedConnection && (
+          <div className="bg-green-50 border border-green-300 rounded-lg p-3 mb-4">
+            <h4 className="font-bold text-green-800 text-sm mb-2">Wire Selected</h4>
+            <p className="text-xs text-green-700 mb-2">Press Delete or Backspace to remove</p>
+            <button
+              onClick={() => {
+                const updatedConnections = connections.filter(c => c.id !== selectedConnection);
+                onConnectionsChange(updatedConnections);
+                setSelectedConnection(null);
+              }}
+              className="w-full p-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium text-sm"
+            >
+              🗑️ Delete Wire
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Enhanced Canvas */}
+      <div
+        className={`flex-1 relative bg-gradient-to-br from-gray-50 to-gray-100 overflow-hidden transition-all duration-200 ${
+          isDragOverCanvas ? 'bg-blue-50 ring-2 ring-blue-300 ring-inset' : ''
+        }`}
+        onClick={handleCanvasClick}
+        onMouseMove={handleCanvasMouseMove}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        style={{ minHeight: '600px' }}
+      >
+        {/* Drop Zone Indicator */}
+        {isDragOverCanvas && (
+          <div className="absolute inset-4 border-2 border-dashed border-blue-400 bg-blue-50/50 rounded-lg flex items-center justify-center pointer-events-none z-10">
+            <div className="text-center">
+              <div className="text-2xl mb-2">📍</div>
+              <div className="text-blue-600 font-medium">Drop gate here</div>
+              <div className="text-blue-500 text-sm">Release to add to canvas</div>
+            </div>
+          </div>
+        )}
+
+        {/* Grid Pattern */}
+        <div 
+          className="absolute inset-0 opacity-20"
+          style={{
+            backgroundImage: `
+              linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px)
+            `,
+            backgroundSize: '20px 20px'
+          }}
+        />
+
+        {/* Render connections */}
+        {connections.map(connection => {
+          const fromGate = gates.find(g => g.id === connection.fromGate);
+          const toGate = gates.find(g => g.id === connection.toGate);
+          
+          if (!fromGate || !toGate) return null;
+          
+          const signalValue = simulationResults[connection.fromGate] || false;
+          
+          return (
+            <ConnectionComponent
+              key={connection.id}
+              connection={connection}
+              fromGate={fromGate}
+              toGate={toGate}
+              isActive={Object.keys(simulationResults).length > 0}
+              signalValue={signalValue}
+              isSelected={selectedConnection === connection.id}
+              onSelect={handleConnectionSelect}
+            />
+          );
+        })}
+
+        {/* Temporary connection */}
+        {renderTempConnection()}
+
+        {/* Render gates */}
+        {gates.map(gate => (
+          <GateComponent
+            key={gate.id}
+            gate={gate}
+            onGateMove={handleGateMove}
+            onGateSelect={handleGateSelect}
+            onStartConnection={handleStartConnection}
+            onInputToggle={onInputToggle}
+            isSelected={selectedGate === gate.id}
+            isConnecting={connectionInProgress?.fromGate === gate.id}
+            outputStates={simulationResults}
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default CircuitCanvas;
